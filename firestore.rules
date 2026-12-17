@@ -1,0 +1,298 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-Deny Catch-All
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Identity & Validation Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidPair(pair) {
+      return pair in ['EUR/USD', 'GBP/USD', 'USD/JPY', 'XAU/USD', 'AUD/USD', 'USD/CAD'];
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'experienceLevel', 'accountMode', 'defaultRiskPct', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'experienceLevel', 'accountMode', 'defaultRiskPct', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.experienceLevel in ['Beginner', 'Pro']
+        && data.accountMode in ['Demo Paper Account', 'Live Broker API Connect']
+        && data.defaultRiskPct is number && data.defaultRiskPct >= 0.1 && data.defaultRiskPct <= 10.0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAccount(data) {
+      return data.keys().hasAll(['userId', 'accountMode', 'startingBalance', 'balance', 'leverage', 'activePositionsCount', 'closedTradesCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'accountMode', 'brokerName', 'startingBalance', 'balance', 'leverage', 'activePositionsCount', 'closedTradesCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.accountMode in ['Demo Paper Account', 'Live Broker API Connect']
+        && (!('brokerName' in data) || (data.brokerName is string && data.brokerName.size() <= 80))
+        && data.startingBalance is number && data.startingBalance >= 100 && data.startingBalance <= 10000000
+        && data.balance is number && data.balance >= 0 && data.balance <= 100000000
+        && data.leverage is int && data.leverage >= 1 && data.leverage <= 500
+        && data.activePositionsCount is int && data.activePositionsCount >= 0 && data.activePositionsCount <= 500
+        && data.closedTradesCount is int && data.closedTradesCount >= 0 && data.closedTradesCount <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPosition(data) {
+      return data.keys().hasAll(['userId', 'accountId', 'pair', 'direction', 'orderType', 'lotSize', 'entryPrice', 'stopLoss', 'takeProfit', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'accountId', 'pair', 'direction', 'orderType', 'lotSize', 'entryPrice', 'stopLoss', 'takeProfit', 'status', 'strategyTag', 'winProbability', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.accountId)
+        && isValidPair(data.pair)
+        && data.direction in ['BUY', 'SELL']
+        && data.orderType in ['MARKET', 'LIMIT', 'STOP']
+        && data.lotSize is number && data.lotSize >= 0.01 && data.lotSize <= 50.0
+        && data.entryPrice is number && data.entryPrice > 0
+        && data.stopLoss is number && data.stopLoss > 0
+        && data.takeProfit is number && data.takeProfit > 0
+        && data.status in ['OPEN', 'PENDING', 'CLOSED']
+        && (!('strategyTag' in data) || (data.strategyTag is string && data.strategyTag.size() <= 80))
+        && (!('winProbability' in data) || (data.winProbability is number && data.winProbability >= 0 && data.winProbability <= 100))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTradeHistory(data) {
+      return data.keys().hasAll(['userId', 'pair', 'direction', 'lotSize', 'entryPrice', 'exitPrice', 'realizedPnl', 'pips', 'closedAt', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'pair', 'direction', 'lotSize', 'entryPrice', 'exitPrice', 'stopLoss', 'takeProfit', 'realizedPnl', 'pips', 'strategyTag', 'closedAt', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidPair(data.pair)
+        && data.direction in ['BUY', 'SELL']
+        && data.lotSize is number && data.lotSize >= 0.01 && data.lotSize <= 50.0
+        && data.entryPrice is number && data.entryPrice > 0
+        && data.exitPrice is number && data.exitPrice > 0
+        && (!('stopLoss' in data) || (data.stopLoss is number && data.stopLoss > 0))
+        && (!('takeProfit' in data) || (data.takeProfit is number && data.takeProfit > 0))
+        && data.realizedPnl is number
+        && data.pips is number
+        && (!('strategyTag' in data) || (data.strategyTag is string && data.strategyTag.size() <= 80))
+        && data.closedAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStrategyConfig(data) {
+      return data.keys().hasAll(['userId', 'activeStrategy', 'enabledIndicators', 'preferredPair', 'preferredTimeframe', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'activeStrategy', 'enabledIndicators', 'preferredPair', 'preferredTimeframe', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.activeStrategy is string && data.activeStrategy.size() <= 80
+        && data.enabledIndicators is list && data.enabledIndicators.size() <= 10
+        && (data.enabledIndicators.size() == 0 || (data.enabledIndicators[0] is string && data.enabledIndicators[0].size() <= 64))
+        && isValidPair(data.preferredPair)
+        && data.preferredTimeframe in ['M5', 'M15', 'H1', 'H4', 'D1']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatSession(data) {
+      return data.keys().hasAll(['userId', 'title', 'channelType', 'pair', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'channelType', 'pair', 'createdAt', 'updatedAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 80
+        && data.channelType in ['trade-buddy', 'technical-analyst', 'pair-specific', 'strategy-lab', 'fundamental-news', 'journal-coach']
+        && isValidPair(data.pair)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, sessionId) {
+      return data.keys().hasAll(['userId', 'sessionId', 'role', 'content', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'sessionId', 'role', 'content', 'toolCalls', 'tradeSetup', 'createdAt'])
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && isValidId(data.sessionId)
+        && data.sessionId == sessionId
+        && data.role in ['user', 'assistant']
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 12000
+        && (!('toolCalls' in data) || (data.toolCalls is list && data.toolCalls.size() <= 12))
+        && (!('tradeSetup' in data) || (data.tradeSetup is map && data.tradeSetup.keys().size() <= 16))
+        && data.createdAt is timestamp;
+    }
+
+    // 1. User Profiles (PII Strictly Isolated to Owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'experienceLevel', 'accountMode', 'defaultRiskPct', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 2. Trading Accounts (Zero-State & Balance Integrity)
+    match /accounts/{accountId} {
+      allow get: if isValidId(accountId) && isOwner(accountId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(accountId)
+        && accountId == request.auth.uid
+        && isValidAccount(incoming())
+        && incoming().activePositionsCount == 0
+        && incoming().closedTradesCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(accountId)
+        && existing().userId == request.auth.uid
+        && isValidAccount(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['balance', 'leverage', 'activePositionsCount', 'closedTradesCount', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['accountMode', 'brokerName', 'balance', 'startingBalance', 'activePositionsCount', 'closedTradesCount', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // 3. Open / Pending Positions (with Terminal State Locking)
+    match /positions/{positionId} {
+      allow get: if isValidId(positionId) && isSignedIn() && resource != null && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(positionId)
+        && isValidPosition(incoming())
+        && incoming().status in ['OPEN', 'PENDING']
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/accounts/$(incoming().accountId))
+        && get(/databases/$(database)/documents/accounts/$(incoming().accountId)).data.userId == request.auth.uid;
+      allow update: if isVerifiedUser()
+        && isValidId(positionId)
+        && existing().userId == request.auth.uid
+        && existing().status != 'CLOSED'
+        && isValidPosition(incoming())
+        && incoming().userId == existing().userId
+        && incoming().accountId == existing().accountId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().diff(existing()).affectedKeys().hasOnly(['stopLoss', 'takeProfit', 'updatedAt'])) ||
+          (incoming().status == 'OPEN' && existing().status == 'PENDING' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'entryPrice', 'updatedAt'])) ||
+          (incoming().status == 'CLOSED' && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+        );
+      allow delete: if isVerifiedUser() && isValidId(positionId) && existing().userId == request.auth.uid;
+    }
+
+    // 4. Trade Journal History (Immutable Closed Trade Records)
+    match /trade_history/{tradeId} {
+      allow get: if isValidId(tradeId) && isSignedIn() && resource != null && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(tradeId)
+        && isValidTradeHistory(incoming())
+        && incoming().createdAt == request.time
+        && incoming().closedAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    // 5. Strategy & Indicator Configurations
+    match /strategy_configs/{configId} {
+      allow get: if isValidId(configId) && isOwner(configId);
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(configId)
+        && configId == request.auth.uid
+        && isValidStrategyConfig(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(configId)
+        && existing().userId == request.auth.uid
+        && isValidStrategyConfig(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['activeStrategy', 'enabledIndicators', 'preferredPair', 'preferredTimeframe', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 6. Multi-Chat AI Sessions
+    match /ai_chat_sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && resource != null && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isVerifiedUser()
+        && isValidId(sessionId)
+        && isValidChatSession(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(sessionId)
+        && existing().userId == request.auth.uid
+        && isValidChatSession(incoming())
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'pair', 'updatedAt']);
+      allow delete: if isVerifiedUser() && isValidId(sessionId) && existing().userId == request.auth.uid;
+
+      // 7. Chat Messages (Master Gate verifying parent session ownership)
+      match /messages/{messageId} {
+        allow get: if isValidId(sessionId) && isValidId(messageId) && isSignedIn()
+          && get(/databases/$(database)/documents/ai_chat_sessions/$(sessionId)).data.userId == request.auth.uid;
+        allow list: if isValidId(sessionId) && isSignedIn()
+          && resource.data.userId == request.auth.uid
+          && get(/databases/$(database)/documents/ai_chat_sessions/$(sessionId)).data.userId == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(sessionId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming(), sessionId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/ai_chat_sessions/$(sessionId))
+          && get(/databases/$(database)/documents/ai_chat_sessions/$(sessionId)).data.userId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isVerifiedUser()
+          && isValidId(sessionId)
+          && isValidId(messageId)
+          && get(/databases/$(database)/documents/ai_chat_sessions/$(sessionId)).data.userId == request.auth.uid;
+      }
+    }
+  }
+}

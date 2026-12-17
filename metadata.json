@@ -1,0 +1,6 @@
+{
+  "name": "AetherFX",
+  "description": "Real-time 3D Forex trading terminal powered by Model Context Protocol (MCP) AI agents, multi-indicator confluence, institutional strategies, and probabilistic profit forecasting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

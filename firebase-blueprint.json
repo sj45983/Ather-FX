@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Trader profile and risk preferences initialized with strict zero-state onboarding.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "experienceLevel": { "type": "string", "enum": ["Beginner", "Pro"] },
+        "accountMode": { "type": "string", "enum": ["Demo Paper Account", "Live Broker API Connect"] },
+        "defaultRiskPct": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "experienceLevel", "accountMode", "defaultRiskPct", "createdAt", "updatedAt"]
+    },
+    "TradingAccount": {
+      "title": "TradingAccount",
+      "description": "Trading account state tracking exact starting balance, equity, leverage, and strict zero-state counts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountMode": { "type": "string", "enum": ["Demo Paper Account", "Live Broker API Connect"] },
+        "brokerName": { "type": "string", "maxLength": 80 },
+        "startingBalance": { "type": "number" },
+        "balance": { "type": "number" },
+        "leverage": { "type": "integer" },
+        "activePositionsCount": { "type": "integer" },
+        "closedTradesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountMode", "startingBalance", "balance", "leverage", "activePositionsCount", "closedTradesCount", "createdAt", "updatedAt"]
+    },
+    "OpenPosition": {
+      "title": "OpenPosition",
+      "description": "Active Forex market, limit, or stop position with Entry, SL, TP, and profit forecast.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pair": { "type": "string", "enum": ["EUR/USD", "GBP/USD", "USD/JPY", "XAU/USD", "AUD/USD", "USD/CAD"] },
+        "direction": { "type": "string", "enum": ["BUY", "SELL"] },
+        "orderType": { "type": "string", "enum": ["MARKET", "LIMIT", "STOP"] },
+        "lotSize": { "type": "number" },
+        "entryPrice": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit": { "type": "number" },
+        "status": { "type": "string", "enum": ["OPEN", "PENDING", "CLOSED"] },
+        "strategyTag": { "type": "string", "maxLength": 80 },
+        "winProbability": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "accountId", "pair", "direction", "orderType", "lotSize", "entryPrice", "stopLoss", "takeProfit", "status", "createdAt", "updatedAt"]
+    },
+    "TradeHistoryItem": {
+      "title": "TradeHistoryItem",
+      "description": "Closed trade journal record with realized PnL, pips, R:R, and AI journal audit notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pair": { "type": "string", "enum": ["EUR/USD", "GBP/USD", "USD/JPY", "XAU/USD", "AUD/USD", "USD/CAD"] },
+        "direction": { "type": "string", "enum": ["BUY", "SELL"] },
+        "lotSize": { "type": "number" },
+        "entryPrice": { "type": "number" },
+        "exitPrice": { "type": "number" },
+        "stopLoss": { "type": "number" },
+        "takeProfit": { "type": "number" },
+        "realizedPnl": { "type": "number" },
+        "pips": { "type": "number" },
+        "strategyTag": { "type": "string", "maxLength": 80 },
+        "closedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "pair", "direction", "lotSize", "entryPrice", "exitPrice", "realizedPnl", "pips", "closedAt", "createdAt"]
+    },
+    "StrategyConfig": {
+      "title": "StrategyConfig",
+      "description": "Saved multi-indicator overlay and institutional strategy presets per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "activeStrategy": { "type": "string", "maxLength": 80 },
+        "enabledIndicators": { "type": "array" },
+        "preferredPair": { "type": "string", "maxLength": 16 },
+        "preferredTimeframe": { "type": "string", "maxLength": 8 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "activeStrategy", "enabledIndicators", "preferredPair", "preferredTimeframe", "createdAt", "updatedAt"]
+    },
+    "AiChatSession": {
+      "title": "AiChatSession",
+      "description": "Persistent multi-chat AI channel room (Trade Buddy, Technical Analyst, Pair-Specific, Strategy Lab, News, Journal Coach).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "channelType": { "type": "string", "enum": ["trade-buddy", "technical-analyst", "pair-specific", "strategy-lab", "fundamental-news", "journal-coach"] },
+        "pair": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "channelType", "pair", "createdAt", "updatedAt"]
+    },
+    "AiChatMessage": {
+      "title": "AiChatMessage",
+      "description": "Individual message inside an AI chat session with MCP tool-call metadata and optional trade setup payload.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 12000 },
+        "toolCalls": { "type": "array" },
+        "tradeSetup": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sessionId", "role", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private trader profile isolated per user."
+    },
+    "/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/TradingAccount" },
+      "description": "Trader paper/live account balances and zero-state counters."
+    },
+    "/positions/{positionId}": {
+      "schema": { "$ref": "#/entities/OpenPosition" },
+      "description": "Active open/pending Forex positions."
+    },
+    "/trade_history/{tradeId}": {
+      "schema": { "$ref": "#/entities/TradeHistoryItem" },
+      "description": "Closed trade journal history."
+    },
+    "/strategy_configs/{configId}": {
+      "schema": { "$ref": "#/entities/StrategyConfig" },
+      "description": "Saved AI indicator and strategy configurations."
+    },
+    "/ai_chat_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/AiChatSession" },
+      "description": "Multi-chat AI rooms owned by the trader."
+    },
+    "/ai_chat_sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/AiChatMessage" },
+      "description": "Messages belonging to a specific AI chat session."
+    }
+  }
+}
